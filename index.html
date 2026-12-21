@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vintage Story Crowd Control</title>
+<style>
+  :root { --accent: #d4af37; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    background: #0f0f0f;
+    color: #eee;
+    padding: 16px;
+  }
+  .container { max-width: 640px; margin: 0 auto; }
+  h1 { text-align: center; color: var(--accent); margin-bottom: 4px; }
+  .sub { text-align: center; opacity: 0.7; margin-bottom: 20px; font-size: 0.95rem; }
+  .grid { display: grid; gap: 10px; }
+  .card {
+    background: #1a1a1a;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  .card:hover, .card.selected { border-color: var(--accent); }
+  .card h3 { margin: 0 0 4px 0; font-size: 1.05rem; }
+  .card p { margin: 0; opacity: 0.65; font-size: 0.9rem; }
+  .price { color: var(--accent); font-weight: 700; font-size: 1.15rem; }
+  .panel {
+    display: none;
+    background: #1a1a1a;
+    border-radius: 10px;
+    padding: 18px;
+    margin-top: 16px;
+  }
+  label { display: block; margin: 12px 0 6px; opacity: 0.8; font-size: 0.9rem; }
+  textarea, input {
+    width: 100%;
+    padding: 10px;
+    border-radius: 6px;
+    border: 1px solid #333;
+    background: #111;
+    color: #eee;
+    font-size: 15px;
+  }
+  button {
+    width: 100%;
+    margin-top: 14px;
+    padding: 13px;
+    background: var(--accent);
+    color: #111;
+    font-weight: 700;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 1rem;
+  }
+  .hint {
+    margin-top: 12px;
+    padding: 10px;
+    background: #111;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    opacity: 0.75;
+    line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Crowd Control</h1>
+  <p class="sub">Pick an effect → tip the exact amount on Stream Elements with the message below</p>
+  <div class="grid" id="list"></div>
+
+  <div class="panel" id="panel">
+    <h2 id="name">Effect</h2>
+    <p style="margin:6px 0 14px;">Tip amount: <span class="price" id="price">$0</span></p>
+    <label>Optional TTS message</label>
+    <textarea id="tts" rows="2" placeholder="Message for the streamer (optional)"></textarea>
+    <label>Copy this tip message</label>
+    <input id="msg" readonly>
+    <button onclick="openTip()">Open Stream Elements Tip Page</button>
+    <div class="hint">
+      1. Copy the message above<br>
+      2. Tip the exact amount shown<br>
+      3. Paste the message into the tip message field<br>
+      4. Complete the tip
+    </div>
+  </div>
+</div>
+
+<script>
+const SE_USER = "YOUR_STREAMELEMENTS_USERNAME"; // ← change this
+
+const EFFECTS = [
+  { id: "spawn_wolf",    name: "Spawn Wolf",     desc: "A wolf appears nearby",      price: 5 },
+  { id: "spawn_bear",    name: "Spawn Bear",     desc: "A bear shows up",            price: 10 },
+  { id: "spawn_drifter", name: "Spawn Drifter",  desc: "A drifter appears",          price: 8 },
+  { id: "give_copper",   name: "Give Copper",    desc: "8 copper ingots",            price: 3 },
+  { id: "give_iron",     name: "Give Iron",      desc: "4 iron ingots",              price: 6 },
+  { id: "heal",          name: "Heal",           desc: "Restores health",            price: 4 },
+  { id: "fullheal",      name: "Full Heal",      desc: "Fully heals",                price: 7 },
+  { id: "rain",          name: "Make it Rain",   desc: "Forces rain",                price: 2 },
+  { id: "clear",         name: "Clear Weather",  desc: "Stops rain",                 price: 2 },
+  { id: "night",         name: "Set to Night",   desc: "Jumps to night",             price: 3 },
+  { id: "day",           name: "Set to Day",     desc: "Jumps to day",               price: 3 }
+];
+
+let selected = null;
+
+function render() {
+  const el = document.getElementById("list");
+  el.innerHTML = "";
+  EFFECTS.forEach(e => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `<div><h3>${e.name}</h3><p>${e.desc}</p></div><div class="price">$${e.price}</div>`;
+    card.onclick = () => select(e, card);
+    el.appendChild(card);
+  });
+}
+
+function select(e, node) {
+  selected = e;
+  document.querySelectorAll(".card").forEach(c => c.classList.remove("selected"));
+  node.classList.add("selected");
+  document.getElementById("panel").style.display = "block";
+  document.getElementById("name").textContent = e.name;
+  document.getElementById("price").textContent = "$" + e.price;
+  updateMsg();
+}
+
+function updateMsg() {
+  if (!selected) return;
+  const tts = document.getElementById("tts").value.trim().replace(/\|/g, " ");
+  let m = "effect:" + selected.id;
+  if (tts) m += "|tts:" + tts;
+  document.getElementById("msg").value = m;
+}
+
+document.getElementById("tts").addEventListener("input", updateMsg);
+
+function openTip() {
+  if (!selected) return;
+  window.open("https://streamelements.com/" + SE_USER + "/tip", "_blank");
+  navigator.clipboard.writeText(document.getElementById("msg").value).catch(() => {});
+  alert("Tip exactly $" + selected.price + " and paste this message:\n\n" + document.getElementById("msg").value);
+}
+
+render();
+</script>
+</body>
+</html>
